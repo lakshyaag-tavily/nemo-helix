@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from data_designer.config.mcp import MCPProvider
 from data_designer.engine.resources.person_reader import PersonReader
 from data_designer.engine.resources.seed_reader import SeedReader
 from data_designer_nemo.errors import NDDInternalError
@@ -111,6 +112,9 @@ class DataDesignerCheckModelsContext:
 
     def get_person_reader(self) -> PersonReader | None:
         return CheckModelsPersonReader()
+
+    def get_mcp_providers(self) -> list[MCPProvider]:
+        return []
 
 
 def create_check_models_context(*, seed_type: str | None = None) -> DataDesignerCheckModelsContext:

@@ -25,6 +25,7 @@ def create_data_designer(
         secret_resolver=dd_ctx.get_secret_resolver(),
         seed_readers=dd_ctx.get_seed_readers(),
         person_reader=dd_ctx.get_person_reader(),
+        mcp_providers=list(dd_ctx.get_mcp_providers()),
     )
 
 

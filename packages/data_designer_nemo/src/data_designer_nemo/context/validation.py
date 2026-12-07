@@ -12,7 +12,7 @@ from data_designer_nemo.model_provider import (
 )
 from data_designer_nemo.person_sampling import ensure_nemotron_personas_filesets
 from data_designer_nemo.seed import validate_seed
-from data_designer_nemo.tool_configs import validate_no_tool_configs
+from data_designer_nemo.tool_configs import validate_tool_configs
 from nemo_helix_plugin.client.client import AsyncNemoClient
 
 
@@ -37,7 +37,7 @@ class DataDesignerValidationContext:
             errors.append(e)
 
         try:
-            validate_no_tool_configs(config)
+            validate_tool_configs(config)
         except NDDError as e:
             errors.append(e)
 

@@ -5,6 +5,7 @@
 
 from typing import Protocol
 
+from data_designer.config.mcp import MCPProvider
 from data_designer.engine.resources.person_reader import PersonReader
 from data_designer.engine.resources.seed_reader import SeedReader
 from data_designer.engine.secret_resolver import SecretResolver
@@ -25,3 +26,5 @@ class DataDesignerEngineContext(Protocol):
     def get_seed_readers(self) -> list[SeedReader]: ...
 
     def get_person_reader(self) -> PersonReader | None: ...
+
+    def get_mcp_providers(self) -> list[MCPProvider]: ...

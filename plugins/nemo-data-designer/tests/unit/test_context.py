@@ -74,7 +74,7 @@ async def test_remote_validate_runs_remote_validators(monkeypatch: pytest.Monkey
         assert async_client is client
         calls.append("personas")
 
-    monkeypatch.setattr("data_designer_nemo.context.validation.validate_no_tool_configs", validate_tools)
+    monkeypatch.setattr("data_designer_nemo.context.validation.validate_tool_configs", validate_tools)
     monkeypatch.setattr("data_designer_nemo.context.validation.validate_seed", validate_seed)
     monkeypatch.setattr("data_designer_nemo.context.validation.ensure_nemotron_personas_filesets", validate_personas)
 

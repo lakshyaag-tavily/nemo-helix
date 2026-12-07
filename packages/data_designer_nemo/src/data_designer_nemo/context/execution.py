@@ -3,6 +3,7 @@
 
 """Sync context backing real Data Designer engine workloads."""
 
+from data_designer.config.mcp import MCPProvider
 from data_designer.engine.resources.person_reader import PersonReader
 from data_designer.engine.resources.seed_reader import (
     DirectorySeedReader,
@@ -17,6 +18,7 @@ from data_designer_nemo.fileset_filesystem_provider import (
 )
 from data_designer_nemo.person_reader import FilesetsPersonReader
 from data_designer_nemo.secret_resolver import NHXSecretResolver
+from data_designer_nemo.tool_configs import platform_mcp_providers
 from nemo_helix_plugin.client.client import NemoClient
 
 
@@ -52,6 +54,9 @@ class DataDesignerExecutionContext:
 
     def get_person_reader(self) -> PersonReader | None:
         return FilesetsPersonReader(self._client)
+
+    def get_mcp_providers(self) -> list[MCPProvider]:
+        return platform_mcp_providers(self._client.base_url, self._workspace)
 
 
 def create_execution_context(
