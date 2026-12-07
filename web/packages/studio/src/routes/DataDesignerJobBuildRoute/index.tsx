@@ -29,6 +29,7 @@ import {
 import {
   buildColumnsFromConfig,
   buildDataDesignerConfig,
+  getColumnToolReferences,
   validateColumns,
 } from '@studio/routes/DataDesignerJobBuildRoute/columns';
 import { MissingTemplateModelBanner } from '@studio/routes/DataDesignerJobBuildRoute/MissingTemplateModelBanner';
@@ -38,6 +39,11 @@ import {
   validateModels,
 } from '@studio/routes/DataDesignerJobBuildRoute/models';
 import { SchemaList } from '@studio/routes/DataDesignerJobBuildRoute/SchemaList';
+import {
+  buildToolsFromConfig,
+  validateToolReferences,
+  validateTools,
+} from '@studio/routes/DataDesignerJobBuildRoute/tools';
 import {
   type JobBuilderSeed,
   unresolvedTemplateModelIssues,
@@ -77,6 +83,7 @@ export const DataDesignerJobBuildRoute: FC = () => {
       rows: String(num_records),
       columns: buildColumnsFromConfig(config),
       models: buildModelsFromConfig(config.model_configs),
+      tools: buildToolsFromConfig(config.tool_configs),
     };
   }, [locationState]);
 
@@ -119,11 +126,13 @@ export const DataDesignerJobBuildRoute: FC = () => {
   const [isPreviewExpanded, setIsPreviewExpanded] = useState(false);
 
   const validateAndCollectErrors = useCallback(() => {
-    const { columns, models, name, rows } = builder.getBuilderValues();
+    const { columns, models, tools, name, rows } = builder.getBuilderValues();
     const numRecords = Number(rows);
     const errors = [
       ...validateColumns(columns),
       ...validateModels(models),
+      ...validateTools(tools),
+      ...validateToolReferences(getColumnToolReferences(columns), tools),
       // The template's model survives in the form, so validateModels sees a filled-in field;
       // without this the job would submit and fail server-side on the unknown model.
       ...unresolvedTemplateModelIssues(builder.templateModelIssues, models).map(
@@ -143,9 +152,11 @@ export const DataDesignerJobBuildRoute: FC = () => {
   }, [builder]);
 
   const getCurrentConfig = useCallback(() => {
-    const { columns, models } = builder.getBuilderValues();
-    return validateColumns(columns).length === 0 && validateModels(models).length === 0
-      ? buildDataDesignerConfig(columns, models, servedModelNames)
+    const { columns, models, tools } = builder.getBuilderValues();
+    return validateColumns(columns).length === 0 &&
+      validateModels(models).length === 0 &&
+      validateTools(tools).length === 0
+      ? buildDataDesignerConfig(columns, models, servedModelNames, tools)
       : undefined;
   }, [builder, servedModelNames]);
   const {
@@ -175,7 +186,7 @@ export const DataDesignerJobBuildRoute: FC = () => {
 
   const handleSubmit = useCallback(async () => {
     if (validateAndCollectErrors().length > 0) return;
-    const { columns, models, name, rows } = builder.getBuilderValues();
+    const { columns, models, tools, name, rows } = builder.getBuilderValues();
 
     try {
       const created = await createJob.mutateAsync({
@@ -184,7 +195,7 @@ export const DataDesignerJobBuildRoute: FC = () => {
           name,
           spec: {
             num_records: Number(rows),
-            config: buildDataDesignerConfig(columns, models, servedModelNames),
+            config: buildDataDesignerConfig(columns, models, servedModelNames, tools),
           },
         },
       });
@@ -212,6 +223,10 @@ export const DataDesignerJobBuildRoute: FC = () => {
     if (builder.selectedModelId) builder.removeModel(builder.selectedModelId);
   }, [builder]);
   const onModelClose = useCallback(() => builder.selectModel(null), [builder]);
+  const onToolRemove = useCallback(() => {
+    if (builder.selectedToolId) builder.removeTool(builder.selectedToolId);
+  }, [builder]);
+  const onToolClose = useCallback(() => builder.selectTool(null), [builder]);
 
   return (
     <AccessibleTitle title={heading}>
@@ -243,10 +258,13 @@ export const DataDesignerJobBuildRoute: FC = () => {
               tab={builder.paletteTab}
               onTabChange={builder.setPaletteTab}
               selectedModelId={builder.selectedModelId}
+              selectedToolId={builder.selectedToolId}
               workspace={workspace}
               onAddColumn={builder.handleAddColumn}
               onAddModel={builder.handleAddModel}
               onSelectModel={builder.selectModel}
+              onAddTool={builder.handleAddTool}
+              onSelectTool={builder.selectTool}
             />
 
             <div className="relative min-w-0 flex-1">
@@ -268,11 +286,14 @@ export const DataDesignerJobBuildRoute: FC = () => {
             <BuilderConfigPane
               selectedColumnId={builder.selectedColumnId}
               selectedModelId={builder.selectedModelId}
+              selectedToolId={builder.selectedToolId}
               workspace={workspace}
               onColumnRemove={onColumnRemove}
               onColumnClose={onColumnClose}
               onModelRemove={onModelRemove}
               onModelClose={onModelClose}
+              onToolRemove={onToolRemove}
+              onToolClose={onToolClose}
             />
           </Flex>
 

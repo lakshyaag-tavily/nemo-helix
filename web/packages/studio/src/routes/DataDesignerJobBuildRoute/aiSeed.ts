@@ -16,6 +16,7 @@ import {
   resolveTemplateModel,
   validateModels,
 } from '@studio/routes/DataDesignerJobBuildRoute/models';
+import { buildToolsFromConfig } from '@studio/routes/DataDesignerJobBuildRoute/tools';
 import type { JobBuilderSeed } from '@studio/routes/DataDesignerJobBuildRoute/useJobBuilder';
 
 export const DEFAULT_GENERATED_NAME = 'untitled-dataset';
@@ -67,6 +68,7 @@ export const seedFromJobRequest = (jobRequest: DataDesignerJobRequest): JobBuild
   rows: String(jobRequest.spec?.num_records ?? DEFAULT_GENERATED_ROWS),
   columns: buildColumnsFromConfig(jobRequest.spec.config),
   models: buildModelsFromConfig(jobRequest.spec.config.model_configs),
+  tools: buildToolsFromConfig(jobRequest.spec.config.tool_configs),
 });
 
 /** The model that drafted the config, carried through so the columns generate with it too. */

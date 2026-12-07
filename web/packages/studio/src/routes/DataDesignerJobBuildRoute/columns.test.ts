@@ -15,6 +15,8 @@ import {
   defaultColumnValues,
   extractJinjaReferences,
   findColumnOption,
+  getColumnToolReferences,
+  NO_TOOL,
   topologicalSortColumns,
   validateColumnName,
   validateColumns,
@@ -654,6 +656,59 @@ describe('buildColumnsFromConfig', () => {
     const rebuilt = buildColumnsFromConfig(config, 5);
     expect(rebuilt).toHaveLength(1);
     expect(rebuilt[0]).toMatchObject({ id: 'col-5', name: 'answer' });
+  });
+});
+
+describe('tool columns', () => {
+  const research = (values: Record<string, string>) =>
+    column('c1', 'research', 'llm-text', {
+      prompt: 'Research {{ company }}',
+      model_alias: 'm',
+      ...values,
+    });
+
+  it('writes tool_alias and with_trace, and omits a column set to no tool', () => {
+    const config = buildDataDesignerConfig(
+      [
+        research({ tool_alias: 'web', with_trace: 'all_messages' }),
+        { ...research({ tool_alias: NO_TOOL }), id: 'c2', name: 'plain' },
+      ],
+      [],
+      new Map(),
+      [
+        {
+          id: 't',
+          alias: 'web',
+          provider: 'tavily',
+          allowTools: [],
+          maxToolCallTurns: '',
+          timeoutSec: '',
+        },
+      ]
+    );
+    expect(config.columns[0]).toMatchObject({ tool_alias: 'web', with_trace: 'all_messages' });
+    expect(config.columns[1]).not.toHaveProperty('tool_alias');
+    expect(config.tool_configs).toEqual([{ tool_alias: 'web', providers: ['tavily'] }]);
+  });
+
+  it('reads tool_alias and with_trace back when cloning', () => {
+    const config = buildDataDesignerConfig([
+      research({ tool_alias: 'web', with_trace: 'last_message' }),
+    ]);
+    expect(buildColumnsFromConfig(config)[0].values).toMatchObject({
+      tool_alias: 'web',
+      with_trace: 'last_message',
+    });
+  });
+
+  it('lists the columns that name a tool', () => {
+    expect(
+      getColumnToolReferences([
+        research({ tool_alias: 'web' }),
+        { ...research({ tool_alias: NO_TOOL }), id: 'c2', name: 'plain' },
+        column('c3', 'topic', 'sampler', { values: 'a,b' }, SamplerType.category),
+      ])
+    ).toEqual([{ column: 'research', toolAlias: 'web' }]);
   });
 });
 

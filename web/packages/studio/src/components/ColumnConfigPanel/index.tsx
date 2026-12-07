@@ -21,6 +21,8 @@ import { useWorkspaceFromPath } from '@studio/hooks/useWorkspaceFromPath';
 import {
   type ColumnField,
   getColumnFields,
+  NO_TOOL,
+  TOOL_ALIAS_KEY,
   validateColumnName,
 } from '@studio/routes/DataDesignerJobBuildRoute/columns';
 import type { JobBuilderFormValues } from '@studio/routes/DataDesignerJobBuildRoute/useJobBuilder';
@@ -32,11 +34,49 @@ interface FieldControlProps {
   field: ColumnField;
 }
 
+/** The Tool field: its options are the recipe's tools, so they're read from the form. */
+const ToolAliasControl: FC<FieldControlProps> = ({ columnIndex, field }) => {
+  const { control } = useFormContext<JobBuilderFormValues>();
+  const toolAliases = useWatch({
+    control,
+    name: 'tools',
+    compute: (tools) => (tools ?? []).map((tool) => tool.alias.trim()).filter(Boolean),
+  });
+  const current = useWatch({ control, name: `columns.${columnIndex}.values.${field.key}` });
+  // Keep a value that names no tool visible, so the user sees what validation complains about.
+  const aliases =
+    current && current !== NO_TOOL && !toolAliases.includes(current)
+      ? [...toolAliases, current]
+      : toolAliases;
+
+  return (
+    <ControlledSelect
+      items={[
+        { children: 'None', value: NO_TOOL },
+        ...aliases.map((alias) => ({ children: alias, value: alias })),
+      ]}
+      useControllerProps={{ name: `columns.${columnIndex}.values.${field.key}` }}
+      formFieldProps={{
+        slotLabel: field.label,
+        slotInfo:
+          toolAliases.length > 0
+            ? field.helperText
+            : `${field.helperText} Add one on the Tools tab first.`,
+      }}
+      placeholder="None"
+    />
+  );
+};
+
 /** A field-level RHF subscription; editing it leaves the route, list, and other fields alone. */
 const FieldControl: FC<FieldControlProps> = ({ columnIndex, field }) => {
   const fieldPath = `columns.${columnIndex}.values.${field.key}` as const;
   const useControllerProps = { name: fieldPath };
   const formFieldProps = { slotInfo: field.helperText };
+
+  if (field.key === TOOL_ALIAS_KEY) {
+    return <ToolAliasControl columnIndex={columnIndex} field={field} />;
+  }
 
   switch (field.kind) {
     case 'textarea':

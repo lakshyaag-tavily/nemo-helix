@@ -21,12 +21,20 @@ export interface BuilderConfigColumnSummary {
   readonly name: string;
   readonly type: string;
   readonly modelAlias?: string;
+  readonly toolAlias?: string;
 }
 
 export interface BuilderConfigModelSummary {
   readonly alias: string;
   readonly model: string;
   readonly provider?: string;
+}
+
+export interface BuilderConfigToolSummary {
+  readonly alias: string;
+  readonly providers: string[];
+  readonly allowTools: string[];
+  readonly maxToolCallTurns?: number;
 }
 
 export interface BuilderConfigSeedSummary {
@@ -39,6 +47,7 @@ export interface BuilderConfigSummary {
   readonly columns: BuilderConfigColumnSummary[];
   readonly columnTypeBreakdown: Array<{ type: string; count: number }>;
   readonly models: BuilderConfigModelSummary[];
+  readonly tools: BuilderConfigToolSummary[];
   readonly seed?: BuilderConfigSeedSummary;
   readonly constraintCount: number;
   readonly profilerCount: number;
@@ -68,6 +77,7 @@ export const summarizeBuilderConfig = (raw: unknown): BuilderConfigSummary | nul
       name: asString(record.name) ?? UNNAMED,
       type: asString(record.column_type) ?? 'unknown',
       modelAlias: asString(record.model_alias),
+      toolAlias: asString(record.tool_alias),
     };
   });
 
@@ -85,6 +95,19 @@ export const summarizeBuilderConfig = (raw: unknown): BuilderConfigSummary | nul
       alias: asString(record.alias) ?? UNNAMED,
       model: asString(record.model) ?? '—',
       provider: asString(record.provider),
+    };
+  });
+
+  const asStrings = (value: unknown): string[] =>
+    asArray(value).flatMap((entry) => asString(entry) ?? []);
+  const tools: BuilderConfigToolSummary[] = asArray(dataDesigner.tool_configs).map((tool) => {
+    const record = asRecord(tool) ?? {};
+    return {
+      alias: asString(record.tool_alias) ?? UNNAMED,
+      providers: asStrings(record.providers),
+      allowTools: asStrings(record.allow_tools),
+      maxToolCallTurns:
+        typeof record.max_tool_call_turns === 'number' ? record.max_tool_call_turns : undefined,
     };
   });
 
@@ -106,6 +129,7 @@ export const summarizeBuilderConfig = (raw: unknown): BuilderConfigSummary | nul
     columns,
     columnTypeBreakdown,
     models,
+    tools,
     seed,
     constraintCount: asArray(dataDesigner.constraints).length,
     profilerCount: asArray(dataDesigner.profilers).length,

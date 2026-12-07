@@ -20,11 +20,16 @@ import {
   findWorkspaceModel,
   firstAvailableModel,
 } from '@studio/routes/DataDesignerJobBuildRoute/models';
+import {
+  type BuilderTool,
+  builderToolForProvider,
+  type PlatformMcpProvider,
+} from '@studio/routes/DataDesignerJobBuildRoute/tools';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type UseFormReturn, useFieldArray, useForm } from 'react-hook-form';
 
 /** Which palette the left aside shows. */
-export type PaletteTab = 'columns' | 'models';
+export type PaletteTab = 'columns' | 'models' | 'tools';
 
 /** All mutable values in the build route, owned by React Hook Form. */
 export interface JobBuilderFormValues {
@@ -32,11 +37,13 @@ export interface JobBuilderFormValues {
   rows: string;
   columns: BuilderColumn[];
   models: BuilderModel[];
+  tools: BuilderTool[];
 }
 
 export interface JobBuilderValues {
   columns: BuilderColumn[];
   models: BuilderModel[];
+  tools: BuilderTool[];
   name: string;
   rows: string;
 }
@@ -50,6 +57,8 @@ export interface JobBuilderSeed {
   rows: string;
   columns: BuilderColumn[];
   models: BuilderModel[];
+  /** MCP tool configs; absent when the source config has none. */
+  tools?: BuilderTool[];
 }
 
 /**
@@ -105,12 +114,14 @@ export const useJobBuilder = (
     seed ? seed.columns : template ? buildColumnsFromTemplate(template.columns) : []
   );
   const initialModels = useRef(seed ? seed.models : buildModelsFromTemplate(template?.models));
+  const initialTools = useRef(seed?.tools ?? []);
   const form = useForm<JobBuilderFormValues>({
     defaultValues: {
       name: seed?.name ?? template?.id ?? 'untitled-dataset',
       rows: seed?.rows ?? '100',
       columns: initialColumns.current,
       models: initialModels.current,
+      tools: initialTools.current,
     },
   });
   const { getValues } = form;
@@ -133,6 +144,12 @@ export const useJobBuilder = (
     keyName: 'fieldId',
   });
 
+  const { append: appendTool, remove: removeToolField } = useFieldArray({
+    control: form.control,
+    name: 'tools',
+    keyName: 'fieldId',
+  });
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Set only when a column is added, so the canvas centers new nodes but not clicked ones.
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -143,6 +160,8 @@ export const useJobBuilder = (
   // Seeded once from the template (if any); providers/models are auto-filled below.
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const nextModelId = useRef(initialModels.current.length);
+  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
+  const nextToolId = useRef(initialTools.current.length);
   const [paletteTab, setPaletteTab] = useState<PaletteTab>('columns');
 
   const [templateModelIssues, setTemplateModelIssues] = useState<TemplateModelIssue[]>([]);
@@ -200,13 +219,27 @@ export const useJobBuilder = (
     runAutoFill();
   }, [runAutoFill]);
 
+  // Column, model and tool selections are mutually exclusive: one config panel at a time.
   const selectColumn = useCallback((id: string | null) => {
     setSelectedId(id);
-    if (id !== null) setSelectedModelId(null);
+    if (id !== null) {
+      setSelectedModelId(null);
+      setSelectedToolId(null);
+    }
   }, []);
   const selectModel = useCallback((id: string | null) => {
     setSelectedModelId(id);
-    if (id !== null) setSelectedId(null);
+    if (id !== null) {
+      setSelectedId(null);
+      setSelectedToolId(null);
+    }
+  }, []);
+  const selectTool = useCallback((id: string | null) => {
+    setSelectedToolId(id);
+    if (id !== null) {
+      setSelectedId(null);
+      setSelectedModelId(null);
+    }
   }, []);
 
   const handleAddColumn = useCallback(
@@ -284,6 +317,25 @@ export const useJobBuilder = (
     [getValues, removeModelField, pointLlmColumnsAtOnlyModel]
   );
 
+  const handleAddTool = useCallback(
+    (provider: PlatformMcpProvider) => {
+      const id = `tool-${nextToolId.current++}`;
+      const takenAliases = new Set(getValues('tools').map((tool) => tool.alias.trim()));
+      appendTool(builderToolForProvider(id, provider, takenAliases));
+      selectTool(id);
+    },
+    [appendTool, getValues, selectTool]
+  );
+
+  const removeTool = useCallback(
+    (id: string) => {
+      const index = getValues('tools').findIndex((tool) => tool.id === id);
+      if (index >= 0) removeToolField(index);
+      setSelectedToolId((current) => (current === id ? null : current));
+    },
+    [getValues, removeToolField]
+  );
+
   const getBuilderValues = useCallback((): JobBuilderValues => {
     const values = getValues();
     return {
@@ -291,6 +343,7 @@ export const useJobBuilder = (
       rows: values.rows,
       columns: values.columns,
       models: values.models,
+      tools: values.tools ?? [],
     };
   }, [getValues]);
 
@@ -300,6 +353,7 @@ export const useJobBuilder = (
     columnCount: columnFields.length,
     selectedColumnId: selectedId,
     selectedModelId,
+    selectedToolId,
     focusId,
     templateModelIssues,
     autoFillError,
@@ -312,5 +366,8 @@ export const useJobBuilder = (
     removeColumn,
     handleAddModel,
     removeModel,
+    selectTool,
+    handleAddTool,
+    removeTool,
   };
 };

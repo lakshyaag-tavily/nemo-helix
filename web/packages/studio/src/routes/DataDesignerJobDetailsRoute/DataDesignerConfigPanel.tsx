@@ -67,6 +67,28 @@ const ConfigSummary: FC<{ summary: BuilderConfigSummary }> = ({ summary }) => (
       </>
     ) : null}
 
+    {summary.tools.length > 0 ? (
+      <>
+        <Divider />
+        <Stack gap="density-md">
+          <Text kind="label/semibold/md">Tools</Text>
+          {summary.tools.map((tool, index) => (
+            <KVPair
+              key={`${tool.alias}-${index}`}
+              label={tool.alias}
+              value={[
+                tool.providers.join(', '),
+                tool.allowTools.length > 0 ? tool.allowTools.join(', ') : 'all tools',
+                tool.maxToolCallTurns ? `up to ${tool.maxToolCallTurns} turns` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
+          ))}
+        </Stack>
+      </>
+    ) : null}
+
     {summary.columns.length > 0 ? (
       <>
         <Divider />
@@ -76,7 +98,13 @@ const ConfigSummary: FC<{ summary: BuilderConfigSummary }> = ({ summary }) => (
             <KVPair
               key={`${column.name}-${index}`}
               label={column.name}
-              value={column.modelAlias ? `${column.type} · ${column.modelAlias}` : column.type}
+              value={[
+                column.type,
+                column.modelAlias,
+                column.toolAlias ? `tool: ${column.toolAlias}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             />
           ))}
         </Stack>

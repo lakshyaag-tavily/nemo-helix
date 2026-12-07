@@ -26,6 +26,33 @@ const fullConfig = {
 };
 
 describe('summarizeBuilderConfig', () => {
+  it('summarizes MCP tools and the columns that use them', () => {
+    const summary = summarizeBuilderConfig({
+      data_designer: {
+        columns: [
+          { name: 'research', column_type: 'llm-text', model_alias: 'm', tool_alias: 'web' },
+        ],
+        tool_configs: [
+          {
+            tool_alias: 'web',
+            providers: ['tavily'],
+            allow_tools: ['tavily_search', 'tavily_extract'],
+            max_tool_call_turns: 20,
+          },
+        ],
+      },
+    });
+    expect(summary?.columns[0].toolAlias).toBe('web');
+    expect(summary?.tools).toEqual([
+      {
+        alias: 'web',
+        providers: ['tavily'],
+        allowTools: ['tavily_search', 'tavily_extract'],
+        maxToolCallTurns: 20,
+      },
+    ]);
+  });
+
   it('returns null for non-config payloads', () => {
     expect(summarizeBuilderConfig(null)).toBeNull();
     expect(summarizeBuilderConfig('not json')).toBeNull();
@@ -68,6 +95,7 @@ describe('summarizeBuilderConfig', () => {
     expect(summary).not.toBeNull();
     expect(summary?.columnCount).toBe(0);
     expect(summary?.models).toEqual([]);
+    expect(summary?.tools).toEqual([]);
     expect(summary?.seed).toBeUndefined();
     expect(summary?.constraintCount).toBe(0);
     expect(summary?.processorNames).toEqual([]);

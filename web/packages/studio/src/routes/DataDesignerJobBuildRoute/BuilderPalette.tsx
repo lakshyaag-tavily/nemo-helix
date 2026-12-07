@@ -6,6 +6,8 @@ import { SegmentedControl } from '@nvidia/foundations-react-core';
 import { AddColumnPalette } from '@studio/components/AddColumnPalette';
 import type { AddColumnSelection } from '@studio/components/AddColumnPalette/types';
 import { AddModelPalette } from '@studio/components/AddModelPalette';
+import { AddToolPalette } from '@studio/components/AddToolPalette';
+import type { PlatformMcpProvider } from '@studio/routes/DataDesignerJobBuildRoute/tools';
 import type {
   JobBuilderFormValues,
   PaletteTab,
@@ -17,24 +19,31 @@ export interface BuilderPaletteProps {
   tab: PaletteTab;
   onTabChange: (tab: PaletteTab) => void;
   selectedModelId: string | null;
+  selectedToolId: string | null;
   workspace: string;
   onAddColumn: (selection: AddColumnSelection) => void;
   onAddModel: (selection: ModelSelection, provider: string) => void;
   onSelectModel: (id: string | null) => void;
+  onAddTool: (provider: PlatformMcpProvider) => void;
+  onSelectTool: (id: string | null) => void;
 }
 
-// Tabs only swap what you're adding — column and model configs both open in the right pane.
+// Tabs only swap what you're adding — column, model and tool configs all open in the right pane.
 export const BuilderPalette: FC<BuilderPaletteProps> = memo(function BuilderPalette({
   tab,
   onTabChange,
   selectedModelId,
+  selectedToolId,
   workspace,
   onAddColumn,
   onAddModel,
   onSelectModel,
+  onAddTool,
+  onSelectTool,
 }) {
   const { control, getValues } = useFormContext<JobBuilderFormValues>();
   const models = useWatch({ control, name: 'models' });
+  const tools = useWatch({ control, name: 'tools' });
   const hasSeedColumn = getValues('columns').some(
     (column) => column.option.columnType === 'seed-dataset'
   );
@@ -52,18 +61,26 @@ export const BuilderPalette: FC<BuilderPaletteProps> = memo(function BuilderPale
         items={[
           { value: 'columns', children: 'Columns' },
           { value: 'models', children: 'Models' },
+          { value: 'tools', children: 'Tools' },
         ]}
       />
       <div className="min-h-0 flex-1">
         {tab === 'columns' ? (
           <AddColumnPalette onAddColumn={onAddColumn} disabledReasons={disabledColumnReasons} />
-        ) : (
+        ) : tab === 'models' ? (
           <AddModelPalette
             models={models}
             selectedId={selectedModelId}
             workspace={workspace}
             onAddModel={onAddModel}
             onSelectModel={onSelectModel}
+          />
+        ) : (
+          <AddToolPalette
+            tools={tools ?? []}
+            selectedId={selectedToolId}
+            onAddTool={onAddTool}
+            onSelectTool={onSelectTool}
           />
         )}
       </div>

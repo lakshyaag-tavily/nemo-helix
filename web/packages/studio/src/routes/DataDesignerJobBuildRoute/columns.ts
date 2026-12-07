@@ -26,6 +26,7 @@ import {
   type BuilderModel,
   buildModelConfigs,
 } from '@studio/routes/DataDesignerJobBuildRoute/models';
+import { type BuilderTool, buildToolConfigs } from '@studio/routes/DataDesignerJobBuildRoute/tools';
 
 export type FieldReference =
   /** Value is a Jinja2 template; `{{ column_name }}` tokens are dependencies. */
@@ -151,6 +152,39 @@ const MODEL_ALIAS_FIELD: ColumnField = {
   helperText: 'Alias of a configured model to generate with.',
 };
 
+/** Values key holding an LLM column's `tool_alias`. */
+export const TOOL_ALIAS_KEY = 'tool_alias';
+
+/**
+ * Select value for "no tool". The select can't hold an empty value, and this one is never
+ * serialized, so a column set to it has no `tool_alias`.
+ */
+export const NO_TOOL = '__none__';
+
+/** Options come from the recipe's tools at render time (see the column config panel). */
+const TOOL_ALIAS_FIELD: ColumnField = {
+  key: TOOL_ALIAS_KEY,
+  label: 'Tool (optional)',
+  kind: 'select',
+  helperText: 'Lets the model call MCP tools, such as web search, while it generates.',
+};
+
+/** Values key holding an LLM column's `with_trace`. */
+export const TRACE_KEY = 'with_trace';
+
+const TRACE_FIELD: ColumnField = {
+  key: TRACE_KEY,
+  label: 'Save trace (optional)',
+  kind: 'select',
+  options: [
+    { label: 'None', value: 'none' },
+    { label: 'Final message', value: 'last_message' },
+    { label: 'Full conversation', value: 'all_messages' },
+  ],
+  helperText:
+    'Adds a "__trace" column with the model\'s messages. "Full conversation" includes every tool call and result.',
+};
+
 const SYSTEM_PROMPT_FIELD: ColumnField = {
   key: 'system_prompt',
   label: 'System prompt (optional)',
@@ -176,10 +210,19 @@ const EXTRACT_REASONING_FIELD: ColumnField = {
 };
 
 const FIELDS_BY_COLUMN_TYPE: Record<NonNullable<DataDesignerColumnType>, ColumnField[]> = {
-  'llm-text': [PROMPT_FIELD, MODEL_ALIAS_FIELD, SYSTEM_PROMPT_FIELD, EXTRACT_REASONING_FIELD],
+  'llm-text': [
+    PROMPT_FIELD,
+    MODEL_ALIAS_FIELD,
+    TOOL_ALIAS_FIELD,
+    TRACE_FIELD,
+    SYSTEM_PROMPT_FIELD,
+    EXTRACT_REASONING_FIELD,
+  ],
   'llm-code': [
     PROMPT_FIELD,
     MODEL_ALIAS_FIELD,
+    TOOL_ALIAS_FIELD,
+    TRACE_FIELD,
     {
       key: 'code_lang',
       label: 'Language',
@@ -193,6 +236,8 @@ const FIELDS_BY_COLUMN_TYPE: Record<NonNullable<DataDesignerColumnType>, ColumnF
   'llm-structured': [
     PROMPT_FIELD,
     MODEL_ALIAS_FIELD,
+    TOOL_ALIAS_FIELD,
+    TRACE_FIELD,
     {
       key: 'output_format',
       label: 'Output schema (JSON)',
@@ -207,6 +252,8 @@ const FIELDS_BY_COLUMN_TYPE: Record<NonNullable<DataDesignerColumnType>, ColumnF
   'llm-judge': [
     PROMPT_FIELD,
     MODEL_ALIAS_FIELD,
+    TOOL_ALIAS_FIELD,
+    TRACE_FIELD,
     {
       key: 'scores',
       label: 'Scores (JSON)',
@@ -979,12 +1026,24 @@ const toColumnConfig = (column: BuilderColumn): Record<string, unknown> => {
 
   for (const field of getColumnFields(column.option)) {
     const value = column.values[field.key]?.trim();
-    if (!value) continue;
+    if (!value || (field.key === TOOL_ALIAS_KEY && value === NO_TOOL)) continue;
     config[field.key] =
       field.key === 'output_format' ? JSON.parse(value) : serializeFieldValue(field, value);
   }
   return config;
 };
+
+/** Each column that names a tool, with the alias it names. */
+export const getColumnToolReferences = (
+  columns: BuilderColumn[]
+): { column: string; toolAlias: string }[] =>
+  columns.flatMap((column) => {
+    if (!getColumnFields(column.option).some((field) => field.key === TOOL_ALIAS_KEY)) return [];
+    const toolAlias = column.values[TOOL_ALIAS_KEY]?.trim();
+    return toolAlias && toolAlias !== NO_TOOL
+      ? [{ column: column.name || column.option.label, toolAlias }]
+      : [];
+  });
 
 /** Assembles the `FilesetFileSeedSource` composite path: `{workspace}/{fileset}#{file}`. */
 export const buildSeedFilesetPath = (filesetRef: string, filePath: string): string =>
@@ -1014,7 +1073,8 @@ const buildSeedConfig = (columns: BuilderColumn[]): SeedConfig | undefined => {
 export const buildDataDesignerConfig = (
   columns: BuilderColumn[],
   models: BuilderModel[] = [],
-  servedModelNames: Map<string, string> = new Map()
+  servedModelNames: Map<string, string> = new Map(),
+  tools: BuilderTool[] = []
 ): DataDesignerConfig => {
   const config: DataDesignerConfig = {
     columns: columns
@@ -1023,6 +1083,8 @@ export const buildDataDesignerConfig = (
   };
   const modelConfigs = buildModelConfigs(models, servedModelNames);
   if (modelConfigs) config.model_configs = modelConfigs;
+  const toolConfigs = buildToolConfigs(tools);
+  if (toolConfigs) config.tool_configs = toolConfigs;
   const seedConfig = buildSeedConfig(columns);
   if (seedConfig) config.seed_config = seedConfig;
   return config;
